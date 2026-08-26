@@ -1,0 +1,6 @@
+@SrbopolyContracts_HostAddress = http://localhost:5105
+
+GET {{SrbopolyContracts_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

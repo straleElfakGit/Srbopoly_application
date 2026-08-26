@@ -1,0 +1,85 @@
+version: '3.8'
+
+services:
+  # 1. API Gateway (jedini koji izlaže port 8080 prema Ngrok-u)
+  api-gateway:
+    build:
+      context: . # Putanja do foldera gde je Gateway Dockerfile
+      dockerfile: Gateway/Srbopoly.ApiGateway/Dockerfile
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - srbopoly-persistance
+      - srbopoly-lobby
+      - srbopoly-game
+      - srbopoly-auth
+    networks:
+      - srbopoly-network
+
+  # 2. Persistance Servis
+  srbopoly-persistance:
+    build:
+      context: .
+      dockerfile: Perzistencija/Perzistencija/Backend/Dockerfile
+    container_name: srbopoly-persistance
+    ports:
+      - "8081:8081"
+    environment:
+      - "RabbitMq__ConnectionString=${RABBITMQ_CONNECTION_STRING}"
+      - "ConnectionStrings__SrbopolyCS=${SRBOPOLY_CS}"
+      - "Jwt__Key=${JWT_KEY}"
+    networks:
+      - srbopoly-network
+
+  # 3. Lobby Servis
+  srbopoly-lobby:
+    build:
+      context: .
+      dockerfile: Lobby/LobbyService/LobbyService/Dockerfile
+    container_name: srbopoly-lobby
+    ports:
+      - "8082:8082"
+    environment:
+      - "GameSettings__HashIdSalt=${HASH_ID_SALT}"
+      - "RabbitMq__ConnectionString=${RABBITMQ_CONNECTION_STRING}"
+      - "Jwt__Key=${JWT_KEY}"
+
+    networks:
+      - srbopoly-network
+
+# 4. Game Servis
+  srbopoly-game:
+    build:
+      context: .
+      dockerfile: Game/GameService/GameService/Dockerfile
+    container_name: srbopoly-game
+    ports:
+      - "8083:8083"
+    environment:
+      - "RabbitMq__ConnectionString=${RABBITMQ_CONNECTION_STRING}"
+      - "Jwt__Key=${JWT_KEY}"
+      - "PersistenceService__BaseUrl=http://srbopoly-persistance:8081/"
+    networks:
+      - srbopoly-network
+
+
+# 5. Auth Servis
+  srbopoly-auth:
+    build:
+      context: .
+      dockerfile: Authentication/Auth/AuthService/Dockerfile
+    container_name: srbopoly-auth
+    ports:
+      - "8084:8084"
+    environment:
+      - "ConnectionStrings__AuthCS=${AUTH_CS}"
+      - "Jwt__Key=${JWT_KEY}"
+    networks:
+      - srbopoly-network
+  
+
+# Zajednička virtuelna mreža za sve kontejnere
+networks:
+  srbopoly-network:
+    driver: bridge
